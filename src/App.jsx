@@ -15,6 +15,7 @@ import Contatos from "./pages/Contatos";
 import Manuela from "./pages/Manuela";
 import Inicio from "./pages/Inicio";
 import PreConsulta from "./pages/PreConsulta";
+import Localizacao from "./pages/Localizacao";
 
 function App() {
   const [user, setUser] = useState(null);
@@ -34,8 +35,8 @@ function App() {
     <Router>
       <Routes>
         {/* Autenticação */}
-        <Route path="/login" element={!user ? <Login /> : <Navigate to="/dashboard" />} />
-        <Route path="/register" element={!user ? <Register /> : <Navigate to="/dashboard" />} />
+        <Route path="/login" element={!user ? <Login /> : <Navigate to="/inicio" />} />
+        <Route path="/register" element={!user ? <Register /> : <Navigate to="/inicio" />} />
 
         {/* Administração */}
         <Route path="/adm" element={<Adm />} />
@@ -48,6 +49,7 @@ function App() {
         <Route path="/nutricao" element={<Nutricao />} />
         <Route path="/acupuntura" element={<Acupuntura />} />
         <Route path="/farmacia" element={<Farmacia />} />
+        <Route path="/localizacao" element={<Localizacao />} />
 
         {/* Rotas protegidas (requerem login) */}
         <Route path="/pre-consulta" element={user ? <PreConsulta /> : <Navigate to="/login" />} />

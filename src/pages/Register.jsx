@@ -54,7 +54,7 @@ const Register = () => {
       });
 
       console.log("Usuário cadastrado com sucesso:", user.uid);
-      navigate("/dashboard");
+      navigate("/inicio");
     } catch (err) {
       console.error("Erro no cadastro:", err);
       setErro(err.message);

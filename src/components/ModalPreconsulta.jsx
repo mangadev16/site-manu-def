@@ -69,6 +69,16 @@ const ModalPreConsulta = ({ isOpen, onClose }) => {
                 <span className="text-[13px] font-semibold text-gray-700">{item.texto}</span>
               </div>
             ))}
+
+            {/* Aviso de prazo */}
+            <div className="flex items-start gap-3 bg-red-50 border border-red-100 rounded-2xl px-4 py-3 mt-1">
+              <span className="text-red-500 mt-0.5 shrink-0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+              </span>
+              <span className="text-[12px] font-bold text-red-600 leading-snug">
+                Deve ser preenchido com até <span className="underline">48 horas de antecedência</span> à consulta.
+              </span>
+            </div>
           </div>
 
           {/* ── Ações ── */}

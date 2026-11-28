@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 
 import { db, auth } from "../firebase";
 
-import { collection, collectionGroup, onSnapshot, doc, updateDoc, arrayUnion, addDoc, getDoc, query } from "firebase/firestore";
+import { collection, collectionGroup, onSnapshot, doc, updateDoc, arrayUnion, addDoc, getDoc, getDocs, setDoc, deleteDoc, query, where } from "firebase/firestore";
 
 import { 
 
@@ -14,27 +14,267 @@ import {
 
   Target, Leaf, Salad, HeartPulse, Flower2, Sparkles, Repeat, FileText, Upload, Download, Loader2, CheckCircle,
 
-  Wifi, MapPin
+  Wifi, MapPin, Lock, Unlock, CalendarClock
 
 } from "lucide-react";
 
 import { useNavigate } from "react-router-dom";
-
-
-
-// ─── CONFIG SUPABASE STORAGE ─────────────────────────────────────────
-
-// 1. Crie conta gratuita em https://supabase.com
-
-// 2. Crie um projeto → Storage → New bucket → nome: "pdfs" → Public bucket ✓
-
-// 3. Settings → API → copie os dois valores abaixo:
 
 const SUPABASE_URL = "https://ahyjwxyiluoesrbjkxpu.supabase.co";      
 
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFoeWp3eHlpbHVvZXNyYmpreHB1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI3NjcyMTIsImV4cCI6MjA5ODM0MzIxMn0.g4bDIVbqdPjlhWUIyeoDRPdKP2u3SnP4FKzKvl-isio";    
 
 const SUPABASE_BUCKET = "pdfs";
+
+// ─── CONFIG BREVO (notificação de cancelamento) ──────────────────────
+const BREVO_API_KEY = import.meta.env.VITE_BREVO_API_KEY;
+const BREVO_REMETENTE_EMAIL = "clinicamanubernardo@gmail.com";
+const BREVO_REMETENTE_NOME  = "Consultório Manuela Bernardo";
+// ─────────────────────────────────────────────────────────────────────
+
+const enviarEmailCancelamento = async ({ nomeCliente, emailCliente, servico, modalidade, data, horario }) => {
+  if (!emailCliente) return; // sem e-mail cadastrado, não há como notificar
+
+  const isOnline = modalidade === "Online";
+
+  const htmlEmail = `
+    <div style="font-family: 'Nunito', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #f8fafc; border-radius: 24px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #b91c1c, #ef4444); padding: 32px 24px 24px; text-align: center;">
+        <p style="color: #fecaca; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 6px;">
+          Nutrição ● Farmácia ● Acupuntura
+        </p>
+        <h1 style="color: white; font-size: 26px; font-weight: 900; margin: 0;">Consulta Cancelada</h1>
+      </div>
+
+      <div style="padding: 28px 24px;">
+        <p style="color: #374151; font-size: 15px; font-weight: 600; margin: 0 0 20px;">
+          Olá, <strong>${nomeCliente}</strong>. Informamos que o horário abaixo foi cancelado.
+        </p>
+
+        <div style="background: white; border-radius: 16px; padding: 20px; border: 1px solid #e5e7eb; margin-bottom: 20px;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Serviço</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${servico}</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Modalidade</td>
+              <td style="padding: 10px 0; text-align: right;">
+                <span style="background: ${isOnline ? "#eff6ff" : "#f0fdf4"}; color: ${isOnline ? "#2563eb" : "#16a34a"}; font-weight: 800; font-size: 11px; padding: 3px 10px; border-radius: 99px;">
+                  ${isOnline ? "🌐 Online" : "📍 Presencial"}
+                </span>
+              </td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Data</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${data}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Horário</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${horario}</td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 14px; padding: 16px; margin-bottom: 20px;">
+          <p style="margin: 0 0 12px; color: #991b1b; font-weight: 700; font-size: 12px;">
+            Se desejar, você pode remarcar em um novo horário disponível.
+          </p>
+          <a href="https://wa.me/5584999977974"
+            style="display: inline-block; background: #25D366; color: white; font-weight: 800; font-size: 13px; padding: 10px 20px; border-radius: 10px; text-decoration: none;">
+            💬 Falar no WhatsApp — +55 (84) 99997-7974
+          </a>
+        </div>
+
+        <p style="color: #9ca3af; font-size: 11px; text-align: center; margin: 0;">
+          Consultório Manuela Bernardo · Nutrição, Farmácia e Acupuntura
+        </p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "accept": "application/json",
+        "api-key": BREVO_API_KEY,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        sender:  { name: BREVO_REMETENTE_NOME, email: BREVO_REMETENTE_EMAIL },
+        to:      [{ email: emailCliente, name: nomeCliente }],
+        subject: `Consulta cancelada — ${servico} em ${data} às ${horario}`,
+        htmlContent: htmlEmail,
+      }),
+    });
+  } catch (err) {
+    console.error("Erro ao enviar e-mail de cancelamento:", err);
+  }
+};
+
+const enviarEmailDocumentacao = async ({ nomeCliente, emailCliente, servico, data, horario, texto, urlPDF, nomeArquivo }) => {
+  if (!emailCliente) return; // sem e-mail cadastrado, não há como notificar
+
+  const linkPortal = `${window.location.origin}/meus-dados`;
+
+  const htmlEmail = `
+    <div style="font-family: 'Nunito', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #f8fafc; border-radius: 24px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #508461, #76AB7A); padding: 32px 24px 24px; text-align: center;">
+        <p style="color: #CBEF6C; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 6px;">
+          Nutrição ● Farmácia ● Acupuntura
+        </p>
+        <h1 style="color: white; font-size: 24px; font-weight: 900; margin: 0;">📄 Nova documentação disponível</h1>
+      </div>
+
+      <div style="padding: 28px 24px;">
+        <p style="color: #374151; font-size: 15px; font-weight: 600; margin: 0 0 20px;">
+          Olá, <strong>${nomeCliente}</strong>! A nutricionista enviou uma nova documentação referente à sua consulta.
+        </p>
+
+        <div style="background: white; border-radius: 16px; padding: 20px; border: 1px solid #e5e7eb; margin-bottom: 20px;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Serviço</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${servico}</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Data</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${data}</td>
+            </tr>
+            <tr>
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Horário</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${horario}</td>
+            </tr>
+          </table>
+        </div>
+
+        ${texto ? `
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; padding: 16px; margin-bottom: 20px;">
+          <p style="margin: 0 0 6px; color: #166534; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;">Observação da nutricionista</p>
+          <p style="margin: 0; color: #14532d; font-size: 13px; font-weight: 500; line-height: 1.5;">${texto}</p>
+        </div>
+        ` : ""}
+
+        ${urlPDF ? `
+        <div style="text-align: center; margin-bottom: 20px;">
+          <a href="${urlPDF}"
+            style="display: inline-block; background: #508461; color: white; font-weight: 800; font-size: 13px; padding: 12px 24px; border-radius: 10px; text-decoration: none;">
+            📎 Baixar ${nomeArquivo ? nomeArquivo : "PDF"}
+          </a>
+        </div>
+        ` : ""}
+
+        <div style="text-align: center; margin-bottom: 20px;">
+          <a href="${linkPortal}"
+            style="display: inline-block; background: #eef2f7; color: #374151; font-weight: 700; font-size: 12px; padding: 10px 20px; border-radius: 10px; text-decoration: none; border: 1px solid #e5e7eb;">
+            Ver em "Meus Dados"
+          </a>
+        </div>
+
+        <p style="color: #9ca3af; font-size: 11px; text-align: center; margin: 0;">
+          Consultório Manuela Bernardo · Nutrição, Farmácia e Acupuntura
+        </p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "accept": "application/json",
+        "api-key": BREVO_API_KEY,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        sender:  { name: BREVO_REMETENTE_NOME, email: BREVO_REMETENTE_EMAIL },
+        to:      [{ email: emailCliente, name: nomeCliente }],
+        subject: `📄 Nova documentação — ${servico} em ${data}`,
+        htmlContent: htmlEmail,
+      }),
+    });
+  } catch (err) {
+    console.error("Erro ao enviar e-mail de documentação:", err);
+  }
+};
+
+const enviarEmailConfirmacaoRetorno = async ({ nomeCliente, emailCliente, servico, data, horario, valor }) => {
+  if (!emailCliente) return; // sem e-mail cadastrado, não há como notificar
+
+  const htmlEmail = `
+    <div style="font-family: 'Nunito', Arial, sans-serif; max-width: 520px; margin: 0 auto; background: #f8fafc; border-radius: 24px; overflow: hidden;">
+      <div style="background: linear-gradient(135deg, #508461, #76AB7A); padding: 32px 24px 24px; text-align: center;">
+        <p style="color: #CBEF6C; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 6px;">
+          Nutrição ● Farmácia ● Acupuntura
+        </p>
+        <h1 style="color: white; font-size: 26px; font-weight: 900; margin: 0;">Retorno Agendado! ✅</h1>
+      </div>
+
+      <div style="padding: 28px 24px;">
+        <p style="color: #374151; font-size: 15px; font-weight: 600; margin: 0 0 20px;">
+          Olá, <strong>${nomeCliente}</strong>! Seu retorno foi agendado com sucesso pela nutricionista.
+        </p>
+
+        <div style="background: white; border-radius: 16px; padding: 20px; border: 1px solid #e5e7eb; margin-bottom: 20px;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Tipo</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">Retorno</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Serviço</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${servico}</td>
+            </tr>
+            <tr style="border-bottom: 1px solid #f3f4f6;">
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Data</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${data}</td>
+            </tr>
+            <tr${valor > 0 ? ' style="border-bottom: 1px solid #f3f4f6;"' : ""}>
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Horário</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">${horario}</td>
+            </tr>
+            ${valor > 0 ? `
+            <tr>
+              <td style="padding: 10px 0; color: #9ca3af; font-weight: 700; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em;">Valor</td>
+              <td style="padding: 10px 0; color: #111827; font-weight: 800; text-align: right;">R$ ${valor},00</td>
+            </tr>
+            ` : ""}
+          </table>
+        </div>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; padding: 16px; margin-bottom: 20px;">
+          <p style="margin: 0; color: #166534; font-weight: 700; font-size: 12px;">
+            📍 Compareça no horário marcado. Em caso de dúvidas, entre em contato pelo WhatsApp.
+          </p>
+        </div>
+
+        <p style="color: #9ca3af; font-size: 11px; text-align: center; margin: 0;">
+          Consultório Manuela Bernardo · Nutrição, Farmácia e Acupuntura
+        </p>
+      </div>
+    </div>
+  `;
+
+  try {
+    await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "accept": "application/json",
+        "api-key": BREVO_API_KEY,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        sender:  { name: BREVO_REMETENTE_NOME, email: BREVO_REMETENTE_EMAIL },
+        to:      [{ email: emailCliente, name: nomeCliente }],
+        subject: `✅ Retorno confirmado — ${servico} em ${data} às ${horario}`,
+        htmlContent: htmlEmail,
+      }),
+    });
+  } catch (err) {
+    console.error("Erro ao enviar e-mail de confirmação de retorno:", err);
+  }
+};
 
 // ─────────────────────────────────────────────────────────────────────
 
@@ -250,7 +490,7 @@ const Adm = () => {
 
   const [menuAberto, setMenuAberto] = useState(false);
 
-  const [abaAtiva, setAbaAtiva] = useState("Nutrição");
+  const [abaAtiva, setAbaAtiva] = useState("Consulta");
 
   const [todosAgendamentos, setTodosAgendamentos] = useState([]);
 
@@ -313,6 +553,15 @@ const Adm = () => {
 
 
   const [modalDocumentacao, setModalDocumentacao] = useState(false);
+  // ── Gerência de Agenda ──────────────────────────────────────────
+  const [agendaData, setAgendaData] = useState(new Date());
+  const [agendaMes, setAgendaMes] = useState(new Date());
+  const [horariosBloquados, setHorariosBloquados] = useState({});
+  const [carregandoBloqueios, setCarregandoBloqueios] = useState(false);
+  // Modal confirmar bloqueio/desbloqueio
+  const [modalConfirmaBloqueio, setModalConfirmaBloqueio] = useState(null); // { dataStr, hora, acao: "bloquear"|"desbloquear" }
+  // Modal detalhes do agendamento
+  const [modalDetalheSlot, setModalDetalheSlot] = useState(null); // { clienteNome, telefone, hora, servico }
 
   const [consultaDocAtiva, setConsultaDocAtiva] = useState(null);
 
@@ -342,6 +591,35 @@ const Adm = () => {
 
     navigate("/login");
 
+  };
+
+
+
+  // ── Funções de bloqueio de horário ──────────────────────────────
+  const carregarBloqueiosMes = async () => {
+    setCarregandoBloqueios(true);
+    try {
+      const snap = await getDocs(collection(db, "horariosBloquados"));
+      const mapa = {};
+      snap.forEach(d => { mapa[d.id] = d.data().horarios || []; });
+      setHorariosBloquados(mapa);
+    } catch (e) { console.error(e); }
+    finally { setCarregandoBloqueios(false); }
+  };
+
+  const toggleBloqueio = async (dataStr, hora) => {
+    const atual = horariosBloquados[dataStr] || [];
+    const novoArray = atual.includes(hora)
+      ? atual.filter(h => h !== hora)
+      : [...atual, hora];
+    try {
+      if (novoArray.length === 0) {
+        await deleteDoc(doc(db, "horariosBloquados", dataStr));
+      } else {
+        await setDoc(doc(db, "horariosBloquados", dataStr), { horarios: novoArray });
+      }
+      setHorariosBloquados(prev => ({ ...prev, [dataStr]: novoArray }));
+    } catch (e) { console.error(e); }
   };
 
 
@@ -542,6 +820,46 @@ const Adm = () => {
 
       }
 
+
+
+      // Sincroniza o status na coleção "agendamentos" — é ela que a tela de
+
+      // agendamento consulta para saber se um horário está ocupado, então
+
+      // atualizar aqui é o que efetivamente libera o horário quando cancelado.
+
+      if (ag.id) {
+
+        try {
+
+          await updateDoc(doc(db, "agendamentos", ag.id), { status: novoStatus });
+
+        } catch (errSync) { console.error("Erro ao sincronizar status do horário:", errSync); }
+
+      }
+
+
+
+      if (novoStatus === "cancelado") {
+
+        enviarEmailCancelamento({
+
+          nomeCliente:  ag.clienteNome || cData.nome || "Cliente",
+
+          emailCliente: ag.clienteEmail || cData.email || "",
+
+          servico:      ag.servico,
+
+          modalidade:   ag.modalidade,
+
+          data:         ag.data,
+
+          horario:      ag.horario,
+
+        });
+
+      }
+
     } catch (err) { console.error(err); }
 
   };
@@ -734,6 +1052,26 @@ const Adm = () => {
 
       await updateDoc(doc(db, "usuarios", consultaDocAtiva.clienteId), { agendamentos: atualizados });
 
+      enviarEmailDocumentacao({
+
+        nomeCliente:  cData.nome || "Cliente",
+
+        emailCliente: cData.email || "",
+
+        servico:      consultaDocAtiva.servico,
+
+        data:         consultaDocAtiva.data,
+
+        horario:      consultaDocAtiva.horario,
+
+        texto:        novoDoc.texto,
+
+        urlPDF:       novoDoc.urlPDF,
+
+        nomeArquivo:  novoDoc.nomeArquivo,
+
+      });
+
       fecharModalDocumentacao();
 
     } catch (err) {
@@ -920,6 +1258,22 @@ const Adm = () => {
 
       await updateDoc(cRef, { agendamentos: arrayUnion({ ...novoRetorno, id: docRef.id }) });
 
+      enviarEmailConfirmacaoRetorno({
+
+        nomeCliente:  clienteRetorno.nome || "Cliente",
+
+        emailCliente: clienteRetorno.email || "",
+
+        servico:      servicoRetorno,
+
+        data:         dataString,
+
+        horario:      horarioRetorno,
+
+        valor:        Number(valorRetorno) || 0,
+
+      });
+
       setRetornoSucesso(true);
 
       limparFormularioRetorno();
@@ -1076,7 +1430,7 @@ const Adm = () => {
 
   return (
 
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
+    <div className="h-screen bg-slate-50 flex flex-col font-sans text-slate-800 overflow-hidden">
 
       {/* HEADER */}
 
@@ -1114,7 +1468,7 @@ const Adm = () => {
 
 
 
-      <div className="flex flex-1 relative">
+      <div className="flex flex-1 relative min-h-0">
 
         {/* SIDEBAR */}
 
@@ -1131,6 +1485,8 @@ const Adm = () => {
             { key: "agenda", icon: <CalendarIcon size={16} />, label: "Agenda de Consultas" },
 
             { key: "retorno", icon: <Repeat size={16} />, label: "Agendar Retorno" },
+
+            { key: "gerenciaAgenda", icon: <CalendarClock size={16} />, label: "Gerenciar Agenda" },
 
             { key: "clientes", icon: <Users size={16} />, label: "Banco de Clientes" },
 
@@ -1176,7 +1532,7 @@ const Adm = () => {
 
         {/* CONTEÚDO PRINCIPAL */}
 
-        <main className="flex-1 p-3 lg:p-6 overflow-x-hidden max-w-full">
+        <main className="flex-1 p-3 lg:p-6 overflow-y-auto overflow-x-hidden max-w-full min-h-0">
 
 
 
@@ -1197,22 +1553,6 @@ const Adm = () => {
                   <button onClick={() => { const d = new Date(dataFiltro); d.setDate(d.getDate() + 1); setDataFiltro(d); }} className="p-2 bg-white hover:bg-slate-50 rounded-lg transition text-slate-600 shadow-xs"><ChevronRight size={16} /></button>
 
                   <button onClick={() => setDataFiltro(new Date())} className="p-2 hover:bg-slate-100 rounded-lg transition text-slate-400" title="Hoje"><RotateCcw size={14} /></button>
-
-                </div>
-
-                <div className="grid grid-cols-3 gap-1.5 md:flex md:gap-2">
-
-                  {["Nutrição", "Farmácia", "Acupuntura"].map((serv) => (
-
-                    <button key={serv} onClick={() => setAbaAtiva(serv)} className="px-3 md:px-5 py-2.5 rounded-xl font-bold text-[11px] uppercase tracking-wider transition-all text-center"
-
-                      style={{ backgroundColor: abaAtiva === serv ? ROXO_DESTAQUE : "white", color: abaAtiva === serv ? "white" : "#64748b", border: abaAtiva === serv ? "none" : "1px solid #e2e8f0", boxShadow: abaAtiva === serv ? `0 4px 10px rgba(160, 144, 201, 0.25)` : "none" }}>
-
-                      {serv}
-
-                    </button>
-
-                  ))}
 
                 </div>
 
@@ -1324,9 +1664,9 @@ const Adm = () => {
 
                             <td className="py-4 px-6">
 
-                              <span className="text-[9px] font-black uppercase px-2.5 py-1.5 rounded-full" style={{ backgroundColor: ag.status === "concluido" ? LILAS_SUAVE : ag.status === "faltou" ? "#fef3c7" : ag.status === "cancelado" ? "#fee2e2" : "#dbeafe", color: ag.status === "concluido" ? TEXTO_LILAS : ag.status === "faltou" ? "#b45309" : ag.status === "cancelado" ? "#b91c1c" : "#1d4ed8" }}>
+                              <span className="text-[9px] font-black uppercase px-2.5 py-1.5 rounded-full" style={{ backgroundColor: ag.status === "concluido" ? LILAS_SUAVE : ag.status === "faltou" ? "#fef3c7" : ag.status === "cancelado" || ag.status === "cancelado-pelo-cliente" ? "#fee2e2" : "#dbeafe", color: ag.status === "concluido" ? TEXTO_LILAS : ag.status === "faltou" ? "#b45309" : ag.status === "cancelado" || ag.status === "cancelado-pelo-cliente" ? "#b91c1c" : "#1d4ed8" }}>
 
-                                {ag.status}
+                                {ag.status === "cancelado-pelo-cliente" ? "Cancelado pelo cliente" : ag.status}
 
                               </span>
 
@@ -1398,7 +1738,7 @@ const Adm = () => {
 
                           <div className="flex items-center gap-1.5 text-xs font-black text-slate-700"><Clock size={14} style={{ color: ROXO_DESTAQUE }} /> {ag.horario}</div>
 
-                          <span className="text-[9px] font-black uppercase px-2.5 py-1 rounded-full" style={{ backgroundColor: ag.status === "concluido" ? LILAS_SUAVE : ag.status === "faltou" ? "#fef3c7" : ag.status === "cancelado" ? "#fee2e2" : "#dbeafe", color: ag.status === "concluido" ? TEXTO_LILAS : ag.status === "faltou" ? "#b45309" : ag.status === "cancelado" ? "#b91c1c" : "#1d4ed8" }}>{ag.status}</span>
+                          <span className="text-[9px] font-black uppercase px-2.5 py-1 rounded-full" style={{ backgroundColor: ag.status === "concluido" ? LILAS_SUAVE : ag.status === "faltou" ? "#fef3c7" : ag.status === "cancelado" || ag.status === "cancelado-pelo-cliente" ? "#fee2e2" : "#dbeafe", color: ag.status === "concluido" ? TEXTO_LILAS : ag.status === "faltou" ? "#b45309" : ag.status === "cancelado" || ag.status === "cancelado-pelo-cliente" ? "#b91c1c" : "#1d4ed8" }}>{ag.status === "cancelado-pelo-cliente" ? "Cancelado pelo cliente" : ag.status}</span>
 
                         </div>
 
@@ -1470,7 +1810,7 @@ const Adm = () => {
 
           {telaAtiva === "retorno" && (
 
-            <div className="max-w-md mx-auto animate-fade-in">
+            <div className="max-w-md sm:max-w-xl lg:max-w-2xl mx-auto animate-fade-in">
 
               {retornoSucesso ? (
 
@@ -1494,11 +1834,11 @@ const Adm = () => {
 
                 <div className="bg-white rounded-2xl border border-slate-100 shadow-xs overflow-hidden">
 
-                  <div className="flex items-center gap-1.5 px-5 pt-5">
+                  <div className="flex items-center gap-2 px-6 sm:px-8 pt-6 sm:pt-8">
 
-                    {[1,2,3,4,5].map((n) => (
+                    {[1,2,3,4].map((n) => (
 
-                      <div key={n} className="h-1 flex-1 rounded-full transition-all" style={{ backgroundColor: n <= etapaRetorno ? ROXO_DESTAQUE : "#e2e8f0" }} />
+                      <div key={n} className="h-1.5 flex-1 rounded-full transition-all" style={{ backgroundColor: n <= etapaRetorno ? ROXO_DESTAQUE : "#e2e8f0" }} />
 
                     ))}
 
@@ -1508,31 +1848,31 @@ const Adm = () => {
 
                   {etapaRetorno === 1 && (
 
-                    <div className="p-5 space-y-3">
+                    <div className="p-6 sm:p-8 space-y-4">
 
-                      <h3 className="font-black text-xs uppercase tracking-wider text-slate-700 flex items-center gap-2"><Users size={14} style={{ color: ROXO_DESTAQUE }} /> Selecione o cliente</h3>
+                      <h3 className="font-black text-sm sm:text-base uppercase tracking-wider text-slate-700 flex items-center gap-2"><Users size={18} style={{ color: ROXO_DESTAQUE }} /> Selecione o cliente</h3>
 
                       <div className="relative">
 
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
 
-                        <input type="text" placeholder="Buscar por nome ou telefone..." value={buscaRetorno} onChange={(e) => setBuscaRetorno(e.target.value)} className="w-full bg-white pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 outline-none text-xs transition focus:border-slate-400" />
+                        <input type="text" placeholder="Buscar por nome ou telefone..." value={buscaRetorno} onChange={(e) => setBuscaRetorno(e.target.value)} className="w-full bg-white pl-11 pr-4 py-3.5 sm:py-4 rounded-xl border border-slate-200 outline-none text-sm transition focus:border-slate-400" />
 
                       </div>
 
-                      <div className="border border-slate-100 rounded-xl max-h-[26rem] overflow-y-auto divide-y divide-slate-50">
+                      <div className="border border-slate-100 rounded-xl max-h-[32rem] overflow-y-auto divide-y divide-slate-50">
 
                         {clientesParaRetorno.length > 0 ? clientesParaRetorno.map((c) => (
 
-                          <button key={c.id} onClick={() => { setClienteRetorno(c); setEtapaRetorno(2); }} className="w-full text-left p-3 flex items-center gap-3 hover:bg-slate-50 transition">
+                          <button key={c.id} onClick={() => { setClienteRetorno(c); setServicoRetorno("Consulta"); setEtapaRetorno(2); }} className="w-full text-left p-4 sm:p-5 flex items-center gap-4 hover:bg-slate-50 transition">
 
-                            <div className="w-9 h-9 rounded-lg flex items-center justify-center font-bold uppercase text-xs shrink-0" style={{ backgroundColor: LILAS_SUAVE, color: TEXTO_LILAS }}>{(c.nome || "SN").slice(0,2)}</div>
+                            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl flex items-center justify-center font-bold uppercase text-sm sm:text-base shrink-0" style={{ backgroundColor: LILAS_SUAVE, color: TEXTO_LILAS }}>{(c.nome || "SN").slice(0,2)}</div>
 
-                            <div className="min-w-0"><p className="font-bold text-slate-800 text-xs truncate">{c.nome || "Sem Nome"}</p><p className="text-[11px] text-slate-400">{c.telefone || "Sem telefone"}</p></div>
+                            <div className="min-w-0"><p className="font-bold text-slate-800 text-sm sm:text-base truncate">{c.nome || "Sem Nome"}</p><p className="text-xs sm:text-sm text-slate-400 mt-0.5">{c.telefone || "Sem telefone"}</p></div>
 
                           </button>
 
-                        )) : <p className="p-6 text-center text-xs text-slate-400">Nenhum cliente encontrado.</p>}
+                        )) : <p className="p-8 text-center text-sm text-slate-400">Nenhum cliente encontrado.</p>}
 
                       </div>
 
@@ -1547,46 +1887,6 @@ const Adm = () => {
                     <div className="p-5 space-y-3">
 
                       <button onClick={() => setEtapaRetorno(1)} className="flex items-center gap-1.5 font-bold text-xs mb-1" style={{ color: ROXO_DESTAQUE }}><ChevronLeft size={15} /> Voltar</button>
-
-                      <h3 className="font-black text-xs uppercase tracking-wider text-slate-700 flex items-center gap-2"><ClipboardList size={14} style={{ color: ROXO_DESTAQUE }} /> Serviço do retorno</h3>
-
-                      <p className="text-[11px] text-slate-400">Cliente: <span className="font-bold text-slate-600">{clienteRetorno?.nome}</span></p>
-
-                      <div className="space-y-2">
-
-                        {["Nutrição","Farmácia","Acupuntura"].map((serv) => (
-
-                          <button key={serv} onClick={() => setServicoRetorno(serv)} className="w-full px-4 py-3 rounded-xl font-bold text-xs uppercase tracking-wider transition-all text-left"
-
-                            style={{ backgroundColor: servicoRetorno === serv ? ROXO_DESTAQUE : "white", color: servicoRetorno === serv ? "white" : "#64748b", border: servicoRetorno === serv ? "none" : "1px solid #e2e8f0" }}>
-
-                            {serv}
-
-                          </button>
-
-                        ))}
-
-                      </div>
-
-                      <div className="flex items-center gap-2 text-[11px] font-bold px-3 py-2 rounded-xl" style={{ backgroundColor: LILAS_SUAVE, color: TEXTO_LILAS }}>
-
-                        <Clock size={13} /> Consulta de retorno · duração fixa de 30 minutos
-
-                      </div>
-
-                      {servicoRetorno && <button onClick={() => setEtapaRetorno(3)} className="w-full mt-1 py-3.5 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all" style={{ backgroundColor: ROXO_DESTAQUE, boxShadow: `0 4px 14px rgba(160, 144, 201, 0.35)` }}>Continuar</button>}
-
-                    </div>
-
-                  )}
-
-
-
-                  {etapaRetorno === 3 && (
-
-                    <div className="p-5 space-y-3">
-
-                      <button onClick={() => setEtapaRetorno(2)} className="flex items-center gap-1.5 font-bold text-xs mb-1" style={{ color: ROXO_DESTAQUE }}><ChevronLeft size={15} /> Voltar</button>
 
                       <h3 className="font-black text-xs uppercase tracking-wider text-slate-700 flex items-center gap-2"><CalendarIcon size={14} style={{ color: ROXO_DESTAQUE }} /> Escolha a data</h3>
 
@@ -1644,7 +1944,7 @@ const Adm = () => {
 
                       </div>
 
-                      <button onClick={() => setEtapaRetorno(4)} className="w-full mt-1 py-3.5 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all" style={{ backgroundColor: ROXO_DESTAQUE, boxShadow: `0 4px 14px rgba(160, 144, 201, 0.35)` }}>
+                      <button onClick={() => setEtapaRetorno(3)} className="w-full mt-1 py-3.5 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all" style={{ backgroundColor: ROXO_DESTAQUE, boxShadow: `0 4px 14px rgba(160, 144, 201, 0.35)` }}>
 
                         Ver Horários Disponíveis
 
@@ -1656,11 +1956,11 @@ const Adm = () => {
 
 
 
-                  {etapaRetorno === 4 && (
+                  {etapaRetorno === 3 && (
 
                     <div className="p-5 space-y-3">
 
-                      <button onClick={() => setEtapaRetorno(3)} className="flex items-center gap-1.5 font-bold text-xs mb-1" style={{ color: ROXO_DESTAQUE }}><ChevronLeft size={15} /> Voltar</button>
+                      <button onClick={() => setEtapaRetorno(2)} className="flex items-center gap-1.5 font-bold text-xs mb-1" style={{ color: ROXO_DESTAQUE }}><ChevronLeft size={15} /> Voltar</button>
 
                       <div className="rounded-xl p-3 text-center" style={{ backgroundColor: LILAS_SUAVE }}>
 
@@ -1682,7 +1982,7 @@ const Adm = () => {
 
                             return (
 
-                              <button key={hora} disabled={!livre} onClick={() => { setHorarioRetorno(hora); setEtapaRetorno(5); }} className="p-2.5 rounded-xl font-bold border text-[11px] transition-all"
+                              <button key={hora} disabled={!livre} onClick={() => { setHorarioRetorno(hora); setEtapaRetorno(4); }} className="p-2.5 rounded-xl font-bold border text-[11px] transition-all"
 
                                 style={{ backgroundColor: !livre ? "#f1f5f9" : horarioRetorno === hora ? ROXO_DESTAQUE : "white", color: !livre ? "#94a3b8" : horarioRetorno === hora ? "white" : "#475569", borderColor: !livre ? "#e2e8f0" : horarioRetorno === hora ? ROXO_DESTAQUE : "#e2e8f0", cursor: !livre ? "not-allowed" : "pointer", opacity: !livre ? 0.6 : 1 }}>
 
@@ -1704,11 +2004,11 @@ const Adm = () => {
 
 
 
-                  {etapaRetorno === 5 && (
+                  {etapaRetorno === 4 && (
 
                     <div className="p-5 space-y-3">
 
-                      <button onClick={() => setEtapaRetorno(4)} className="flex items-center gap-1.5 font-bold text-xs mb-1" style={{ color: ROXO_DESTAQUE }}><ChevronLeft size={15} /> Voltar</button>
+                      <button onClick={() => setEtapaRetorno(3)} className="flex items-center gap-1.5 font-bold text-xs mb-1" style={{ color: ROXO_DESTAQUE }}><ChevronLeft size={15} /> Voltar</button>
 
                       <h3 className="font-black text-xs uppercase tracking-wider text-slate-700">Confirmar retorno</h3>
 
@@ -2146,17 +2446,199 @@ const Adm = () => {
 
           {telaAtiva === "metricas" && (
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 animate-fade-in">
+            <div className="space-y-4 animate-fade-in">
 
-              <div className="bg-white p-4 lg:p-6 rounded-2xl border border-slate-100 shadow-xs"><p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Faturamento Período</p><p className="text-2xl font-black text-slate-900 mt-1">R$ {faturamentoTotalPeriodo},00</p></div>
+              {/* Navegador de dia — igual ao da Agenda de Consultas */}
+              <div className="bg-white p-3 lg:p-4 rounded-2xl border border-slate-100 shadow-xs flex justify-center md:justify-start">
 
-              <div className="bg-white p-4 lg:p-6 rounded-2xl border border-slate-100 shadow-xs"><p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Clientes Atendidos</p><p className="text-2xl font-black text-slate-900 mt-1">{totalClientesAtendidosPeriodo}</p></div>
+                <div className="flex items-center justify-between md:justify-start gap-2 bg-slate-50 p-1 rounded-xl border border-slate-100">
 
-              <div className="bg-white p-4 lg:p-6 rounded-2xl border border-slate-100 shadow-xs"><p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Consultas Concluídas</p><p className="text-2xl font-black text-slate-900 mt-1">{agendamentosFiltrados.filter(ag => ag.status === "concluido").length}</p></div>
+                  <button onClick={() => { const d = new Date(dataFiltro); d.setDate(d.getDate() - 1); setDataFiltro(d); }} className="p-2 bg-white hover:bg-slate-50 rounded-lg transition text-slate-600 shadow-xs"><ChevronLeft size={16} /></button>
+
+                  <span className="font-black text-xs text-slate-800 min-w-[110px] text-center uppercase tracking-wider">{dataFiltro.toLocaleDateString("pt-BR", { weekday: 'short', day: '2-digit', month: 'short' })}</span>
+
+                  <button onClick={() => { const d = new Date(dataFiltro); d.setDate(d.getDate() + 1); setDataFiltro(d); }} className="p-2 bg-white hover:bg-slate-50 rounded-lg transition text-slate-600 shadow-xs"><ChevronRight size={16} /></button>
+
+                  <button onClick={() => setDataFiltro(new Date())} className="p-2 hover:bg-slate-100 rounded-lg transition text-slate-400" title="Hoje"><RotateCcw size={14} /></button>
+
+                </div>
+
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+
+                <div className="bg-white p-4 lg:p-6 rounded-2xl border border-slate-100 shadow-xs"><p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Faturamento Período</p><p className="text-2xl font-black text-slate-900 mt-1">R$ {faturamentoTotalPeriodo},00</p></div>
+
+                <div className="bg-white p-4 lg:p-6 rounded-2xl border border-slate-100 shadow-xs"><p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Clientes Atendidos</p><p className="text-2xl font-black text-slate-900 mt-1">{totalClientesAtendidosPeriodo}</p></div>
+
+                <div className="bg-white p-4 lg:p-6 rounded-2xl border border-slate-100 shadow-xs"><p className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">Consultas Concluídas</p><p className="text-2xl font-black text-slate-900 mt-1">{agendamentosFiltrados.filter(ag => ag.status === "concluido").length}</p></div>
+
+              </div>
 
             </div>
 
           )}
+
+
+          {/* ── TELA: GERENCIAR AGENDA ─────────────────────────────── */}
+          {telaAtiva === "gerenciaAgenda" && (() => {
+            const dataStr = formatarData(agendaData);
+            const slots = obterSlotsDoDia(agendaData);
+            const bloqueadosDia = horariosBloquados[dataStr] || [];
+            const agsDia = todosAgendamentos.filter(ag => ag.data === dataStr && ag.status !== "cancelado" && ag.status !== "cancelado-pelo-cliente");
+            const ocupadosDia = (() => {
+              let b = [];
+              agsDia.forEach(ag => {
+                const idx = slots.indexOf(ag.horario);
+                if (idx === -1) return;
+                const chunks = chunksPorDuracao(ag.duracao);
+                for (let i = 0; i < chunks; i++) {
+                  if (idx + i < slots.length) b.push(slots[idx + i]);
+                }
+              });
+              return [...new Set(b)];
+            })();
+
+            const diasNoMesAg = new Date(agendaMes.getFullYear(), agendaMes.getMonth() + 1, 0).getDate();
+            const primeiroDiaAg = new Date(agendaMes.getFullYear(), agendaMes.getMonth(), 1).getDay();
+
+            return (
+              <div className="space-y-4 max-w-2xl mx-auto animate-fade-in">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                    <CalendarClock size={16} style={{ color: ROXO_DESTAQUE }} /> Gerenciar Agenda
+                  </h2>
+                  {carregandoBloqueios && <Loader2 size={16} className="animate-spin text-slate-400" />}
+                </div>
+
+                {/* Calendário */}
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex gap-1">
+                      <button onClick={() => setAgendaMes(new Date(agendaMes.getFullYear(), agendaMes.getMonth() - 1, 1))} className="p-2 hover:bg-slate-100 rounded-xl text-slate-600"><ChevronLeft size={18} /></button>
+                      <button onClick={() => setAgendaMes(new Date(agendaMes.getFullYear(), agendaMes.getMonth() + 1, 1))} className="p-2 hover:bg-slate-100 rounded-xl text-slate-600"><ChevronRight size={18} /></button>
+                    </div>
+                    <span className="text-xs font-black uppercase tracking-widest text-slate-600">
+                      {agendaMes.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}
+                    </span>
+                    <button onClick={() => { const h = new Date(); setAgendaMes(h); setAgendaData(h); }} className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 rounded-xl text-[10px] font-black uppercase text-slate-600 hover:bg-slate-200">
+                      <RotateCcw size={11} /> Hoje
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1 mb-2">
+                    {["D","S","T","Q","Q","S","S"].map((d, i) => (
+                      <div key={i} className="text-center text-[10px] font-black py-1" style={{ color: ROXO_DESTAQUE }}>{d}</div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1">
+                    {[...Array(primeiroDiaAg)].map((_, i) => <div key={"e"+i} />)}
+                    {[...Array(diasNoMesAg)].map((_, i) => {
+                      const dia = i + 1;
+                      const data = new Date(agendaMes.getFullYear(), agendaMes.getMonth(), dia);
+                      const dStr = formatarData(data);
+                      const isSel = data.toDateString() === agendaData.toDateString();
+                      const isHoje = data.toDateString() === new Date().toDateString();
+                      const temBloq = (horariosBloquados[dStr] || []).length > 0;
+                      const fds = data.getDay() === 0 || data.getDay() === 6;
+                      return (
+                        <button
+                          key={dia}
+                          onClick={() => !fds && setAgendaData(data)}
+                          disabled={fds}
+                          className={`relative h-9 w-9 mx-auto rounded-xl flex items-center justify-center font-bold text-xs transition-all
+                            ${fds ? "text-slate-200 cursor-not-allowed"
+                            : isSel ? "text-white shadow-md"
+                            : "text-slate-600 hover:bg-slate-100"}
+                            ${isHoje && !isSel && !fds ? "ring-2 ring-offset-1" : ""}`}
+                          style={isSel ? { backgroundColor: ROXO_DESTAQUE, boxShadow: `0 4px 12px rgba(160,144,201,0.4)` } : isHoje && !isSel ? { ringColor: ROXO_DESTAQUE } : {}}
+                        >
+                          {dia}
+                          {temBloq && !isSel && (
+                            <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Slots do dia */}
+                <div className="bg-white rounded-2xl border border-slate-100 shadow-xs p-5">
+                  <div className="flex items-center justify-between mb-4">
+                    <p className="text-xs font-black uppercase tracking-wider text-slate-600">
+                      {agendaData.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
+                    </p>
+                    {bloqueadosDia.length > 0 && (
+                      <span className="text-[10px] font-black text-red-700 bg-red-100 border border-red-300 px-2.5 py-1 rounded-full flex items-center gap-1.5">
+                        <Lock size={11} /> {bloqueadosDia.length} bloqueado{bloqueadosDia.length > 1 ? "s" : ""}
+                      </span>
+                    )}
+                  </div>
+
+                  {slots.length === 0 ? (
+                    <p className="text-center text-slate-400 text-sm py-6">Sem atendimento neste dia.</p>
+                  ) : (
+                    <div className="grid grid-cols-4 gap-2">
+                      {slots.map(hora => {
+                        const bloqueado = bloqueadosDia.includes(hora);
+                        const ocupado = ocupadosDia.includes(hora);
+                        const agDaHora = agsDia.find(ag => ag.horario === hora);
+                        return (
+                          <div key={hora} className="relative">
+                            <button
+                              onClick={() => {
+                                if (ocupado) {
+                                  setModalDetalheSlot({
+                                    hora,
+                                    clienteNome: agDaHora?.clienteNome || "Cliente",
+                                    telefone: agDaHora?.clienteTelefone || "",
+                                    servico: agDaHora?.servico || "",
+                                    modalidade: agDaHora?.modalidade || "",
+                                  });
+                                } else {
+                                  setModalConfirmaBloqueio({
+                                    dataStr,
+                                    hora,
+                                    acao: bloqueado ? "desbloquear" : "bloquear",
+                                  });
+                                }
+                              }}
+                              className={`w-full p-2.5 rounded-xl border text-[11px] font-bold transition-all flex flex-col items-center gap-1 cursor-pointer
+                                ${ocupado
+                                  ? "bg-slate-100 border-slate-200 text-slate-500 hover:border-slate-400 hover:bg-slate-200"
+                                  : bloqueado
+                                    ? "bg-red-100 border-red-400 text-red-700 shadow-sm hover:bg-red-200 ring-1 ring-red-200"
+                                    : "bg-white border-slate-200 text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/40"}`}
+                            >
+                              <span className={bloqueado && !ocupado ? "line-through decoration-2 decoration-red-400" : ""}>{hora}</span>
+                              {ocupado && <span className="flex items-center gap-1 text-[9px] font-black uppercase text-slate-400"><Clock size={11} /> Ocupado</span>}
+                              {bloqueado && !ocupado && <span className="flex items-center gap-1 text-[9px] font-black uppercase text-red-600"><Lock size={11} /> Bloqueado</span>}
+                              {!bloqueado && !ocupado && <span className="flex items-center gap-1 text-[9px] font-black uppercase text-emerald-500"><Unlock size={11} /> Livre</span>}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Legenda */}
+                  <div className="flex flex-wrap gap-3 mt-4 pt-4 border-t border-slate-100">
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-semibold">
+                      <div className="w-3 h-3 rounded bg-slate-100 border border-slate-200" /> Ocupado (agendamento)
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-semibold">
+                      <div className="w-3 h-3 rounded bg-red-100 border border-red-400" /> Bloqueado por você
+                    </div>
+                    <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-semibold">
+                      <div className="w-3 h-3 rounded bg-white border border-slate-200" /> Disponível
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
         </main>
 
@@ -2190,11 +2672,7 @@ const Adm = () => {
 
                   <option value="">Selecione...</option>
 
-                  <option value="Nutrição">Nutrição</option>
-
-                  <option value="Farmácia">Farmácia</option>
-
-                  <option value="Acupuntura">Acupuntura</option>
+                  <option value="Consulta">Consulta</option>
 
                 </select>
 
@@ -2459,6 +2937,132 @@ const Adm = () => {
 
 
       {/* ── MODAL CONFIRMAR LOGOUT ── */}
+
+      {/* ── MODAL: CONFIRMAR BLOQUEIO / DESBLOQUEIO ──────────────── */}
+      {modalConfirmaBloqueio && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
+          <div className="bg-white p-5 rounded-t-2xl sm:rounded-2xl max-w-sm w-full space-y-4 shadow-xl border border-slate-100">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                {modalConfirmaBloqueio.acao === "bloquear"
+                  ? <Lock size={16} className="text-red-400" />
+                  : <Unlock size={16} style={{ color: ROXO_DESTAQUE }} />}
+                <h3 className="font-black text-slate-900 text-sm">
+                  {modalConfirmaBloqueio.acao === "bloquear" ? "Bloquear horário" : "Desbloquear horário"}
+                </h3>
+              </div>
+              <button onClick={() => setModalConfirmaBloqueio(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+            </div>
+            <div className="bg-slate-50 rounded-xl px-4 py-3 text-center">
+              <p className="text-xl font-black text-slate-800">{modalConfirmaBloqueio.hora}</p>
+              <p className="text-xs text-slate-400 mt-0.5">{modalConfirmaBloqueio.dataStr}</p>
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {modalConfirmaBloqueio.acao === "bloquear"
+                ? "Este horário ficará indisponível para novos agendamentos de clientes."
+                : "Este horário voltará a ficar disponível para novos agendamentos."}
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setModalConfirmaBloqueio(null)}
+                className="flex-1 py-2.5 border border-slate-200 text-slate-600 rounded-xl font-bold text-xs hover:bg-slate-50 transition-all"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={async () => {
+                  await toggleBloqueio(modalConfirmaBloqueio.dataStr, modalConfirmaBloqueio.hora);
+                  setModalConfirmaBloqueio(null);
+                }}
+                className="flex-1 py-2.5 text-white rounded-xl font-bold text-xs uppercase tracking-wider transition-all"
+                style={{
+                  backgroundColor: modalConfirmaBloqueio.acao === "bloquear" ? "#ef4444" : ROXO_DESTAQUE,
+                  boxShadow: modalConfirmaBloqueio.acao === "bloquear"
+                    ? "0 4px 14px rgba(239,68,68,0.3)"
+                    : `0 4px 14px rgba(160,144,201,0.35)`
+                }}
+              >
+                {modalConfirmaBloqueio.acao === "bloquear" ? "Sim, bloquear" : "Sim, desbloquear"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MODAL: DETALHE DO SLOT OCUPADO ───────────────────────── */}
+      {modalDetalheSlot && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
+          <div className="bg-white p-5 rounded-t-2xl sm:rounded-2xl max-w-sm w-full space-y-4 shadow-xl border border-slate-100">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Clock size={16} style={{ color: ROXO_DESTAQUE }} />
+                <h3 className="font-black text-slate-900 text-sm">Detalhes do agendamento</h3>
+              </div>
+              <button onClick={() => setModalDetalheSlot(null)} className="text-slate-400 hover:text-slate-600"><X size={18} /></button>
+            </div>
+
+            <div className="space-y-3">
+              <div className="bg-slate-50 rounded-xl px-4 py-3 text-center">
+                <p className="text-xl font-black text-slate-800">{modalDetalheSlot.hora}</p>
+                {modalDetalheSlot.servico && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 inline-block" style={{ backgroundColor: LILAS_SUAVE, color: TEXTO_LILAS }}>
+                    {modalDetalheSlot.servico}
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center gap-3 bg-slate-50 rounded-xl px-4 py-3">
+                  <Users size={14} className="text-slate-400 shrink-0" />
+                  <div>
+                    <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Cliente</p>
+                    <p className="text-sm font-black text-slate-800">{modalDetalheSlot.clienteNome}</p>
+                  </div>
+                </div>
+
+                {modalDetalheSlot.telefone && (
+                  <div className="flex items-center gap-3 bg-slate-50 rounded-xl px-4 py-3">
+                    <MessageCircle size={14} className="text-slate-400 shrink-0" />
+                    <div>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">WhatsApp</p>
+                      <p className="text-sm font-bold text-slate-800">{modalDetalheSlot.telefone}</p>
+                    </div>
+                  </div>
+                )}
+
+                {modalDetalheSlot.modalidade && (
+                  <div className="flex items-center gap-3 bg-slate-50 rounded-xl px-4 py-3">
+                    {modalDetalheSlot.modalidade === "Online" ? <Wifi size={14} className="text-slate-400 shrink-0" /> : <MapPin size={14} className="text-slate-400 shrink-0" />}
+                    <div>
+                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Modalidade</p>
+                      <p className="text-sm font-bold text-slate-800">{modalDetalheSlot.modalidade}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {modalDetalheSlot.telefone && (
+              <a
+                href={`https://wa.me/55${modalDetalheSlot.telefone.replace(/\D/g, "")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 w-full py-3 rounded-xl font-bold text-sm text-white transition-all active:scale-95"
+                style={{ backgroundColor: "#25D366" }}
+              >
+                <MessageCircle size={16} /> Abrir WhatsApp
+              </a>
+            )}
+
+            <button
+              onClick={() => setModalDetalheSlot(null)}
+              className="w-full py-2.5 border border-slate-200 text-slate-500 rounded-xl font-bold text-xs hover:bg-slate-50 transition-all"
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
 
       {modalLogOut && (
 

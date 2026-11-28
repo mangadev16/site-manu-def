@@ -1,11 +1,32 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Apple, Thermometer, PenLine, ArrowRight, Star, Heart, ShieldCheck, CalendarCheck } from "lucide-react";
+import { Apple, Thermometer, Pill, ArrowRight, Star, Heart, ShieldCheck, CalendarCheck, MessageCircle } from "lucide-react";
 import { auth, db } from "../firebase";
 import { doc, getDoc } from "firebase/firestore";
 import { useProtectedAction } from "../hooks/useProtectedAction";
 import ModalLoginPrompt from "../components/ModalLoginPrompt";
 import ModalPreConsulta from "../components/ModalPreConsulta";
+import Header from "./Header";
+
+const IconeAcupuntura = ({ size = 24, className = "" }) => (
+  <span
+    className={className}
+    style={{
+      display: "inline-block",
+      width: size,
+      height: size,
+      backgroundColor: "currentColor",
+      WebkitMaskImage: "url(/orelha.png)",
+      maskImage: "url(/orelha.png)",
+      WebkitMaskSize: "contain",
+      maskSize: "contain",
+      WebkitMaskRepeat: "no-repeat",
+      maskRepeat: "no-repeat",
+      WebkitMaskPosition: "center",
+      maskPosition: "center",
+    }}
+  />
+);
 
 const MSG_LOGIN = {
   title: "Login necessário",
@@ -16,6 +37,22 @@ const Inicio = () => {
   const navigate = useNavigate();
   const { showModal, setShowModal, modalConfig, executeProtectedAction, confirmLogin } = useProtectedAction();
   const [showPreConsulta, setShowPreConsulta] = useState(false);
+
+  const nomeCompleto = auth.currentUser?.displayName || "Visitante";
+  const nomeUsuario  = nomeCompleto.includes("|") ? nomeCompleto.split("|")[0] : nomeCompleto;
+
+  useEffect(() => {
+    const isMobile = window.innerWidth < 1024;
+    if (isMobile) {
+      document.body.style.overflow = "hidden";
+      document.body.style.position = "fixed";
+      document.body.style.width = "100%";
+    }
+    return () => {
+      document.body.style.overflow = "auto";
+      document.body.style.position = "static";
+    };
+  }, []);
 
   const handleAgendar = () => {
     executeProtectedAction(async () => {
@@ -39,7 +76,7 @@ const Inicio = () => {
       badge: "Mais procurado",
     },
     {
-      icon: <Thermometer size={22} />,
+      icon: <Pill size={22} />,
       titulo: "Farmácia",
       desc: "Orientação farmacêutica e fórmulas magistrais desenvolvidas sob medida para sua saúde.",
       path: "/farmacia",
@@ -47,7 +84,7 @@ const Inicio = () => {
       badge: null,
     },
     {
-      icon: <PenLine size={22} />,
+      icon: <IconeAcupuntura size={26} />,
       titulo: "Acupuntura",
       desc: "Técnica milenar para reequilíbrio energético, alívio de dores crônicas e redução do estresse.",
       path: "/acupuntura",
@@ -58,7 +95,6 @@ const Inicio = () => {
 
   const numeros = [
     { valor: "10+", label: "Anos de experiência" },
-    { valor: "500+", label: "Pacientes atendidos" },
     { valor: "3", label: "Especialidades" },
     { valor: "98%", label: "Satisfação" },
   ];
@@ -91,7 +127,7 @@ const Inicio = () => {
   ];
 
   return (
-    <>
+    <div className="fixed inset-0 h-screen w-full bg-gray-50 font-sans flex flex-col overflow-hidden">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800;900&display=swap');
         .inicio-root { font-family: 'DM Sans', sans-serif; }
@@ -113,6 +149,9 @@ const Inicio = () => {
         .fade-up-3 { animation: fadeUp 0.6s 0.3s ease forwards; opacity: 0; }
       `}</style>
 
+      <Header nomeUsuario={nomeUsuario} />
+
+      <main className="flex-1 overflow-y-auto">
       <div className="inicio-root bg-gray-50 min-h-screen">
 
         {/* ── HERO MOBILE: foto full-width em destaque ── */}
@@ -132,9 +171,9 @@ const Inicio = () => {
                 ✦ Saúde Integrativa em Natal, RN
               </span>
               <h1 className="text-5xl font-black text-white leading-tight mb-4 fade-up-2">
-                Sua saúde,<br />
+                Sua saúde<br />
                 <span className="text-[#c8f564]">cuidada com ciência</span><br />
-                e coração.
+                
               </h1>
               <p className="text-emerald-100/80 text-base leading-relaxed max-w-md mb-8 fade-up-3">
                 Nutrição, Farmácia e Acupuntura em um único cuidado — personalizado, humanizado e com resultados reais.
@@ -150,20 +189,30 @@ const Inicio = () => {
                   onClick={() => navigate("/manuela")}
                   className="inline-flex items-center justify-center gap-2 bg-white/10 border border-white/20 text-white font-semibold px-6 py-3.5 rounded-xl hover:bg-white/20 transition-all text-sm"
                 >
-                  Conhecer a Manuela
+                  Conhecer Manuela
                 </button>
               </div>
             </div>
             <div className="shrink-0">
               <div className="relative">
-                <div className="w-64 h-64 rounded-[40px] overflow-hidden border-4 border-white/20 shadow-2xl bg-emerald-800/40">
-                  <img src="/manuela.png" alt="Manuela Bernardo" className="w-full h-full object-cover" onError={e => { e.target.style.display = 'none'; }} />
+                <div className="w-80 h-80 rounded-[40px] overflow-hidden border-4 border-white/20 shadow-2xl bg-emerald-800/40">
+                  <img src="/manuela2.png" alt="Manuela Bernardo" className="w-full h-full object-cover" onError={e => { e.target.style.display = 'none'; }} />
                 </div>
                 <div className="absolute -bottom-3 -right-3 bg-white rounded-2xl px-4 py-2.5 shadow-xl flex items-center gap-2">
                   <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
                   <span className="text-[11px] font-bold text-gray-700">Agendamentos abertos</span>
                 </div>
               </div>
+              <a
+                href="https://wa.me/5584999977974"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-6 flex items-center justify-center gap-2 w-full py-3.5 rounded-xl font-bold text-sm text-white transition-all hover:-translate-y-0.5 active:scale-95 shadow-lg"
+                style={{ backgroundColor: "#25D366" }}
+              >
+                <MessageCircle size={17} />
+                Fale direto com a nutri
+              </a>
             </div>
           </div>
 
@@ -172,7 +221,7 @@ const Inicio = () => {
             {/* Foto full-width com altura generosa */}
             <div className="relative w-full" style={{ height: "95vw", maxHeight: "480px", minHeight: "320px" }}>
               <img
-                src="/manuela.png"
+                src="/manuela2.png"
                 alt="Manuela Bernardo"
                 className="w-full h-full object-cover"
                 style={{ objectPosition: "center 20%" }}
@@ -217,16 +266,26 @@ const Inicio = () => {
                   onClick={() => navigate("/manuela")}
                   className="inline-flex items-center justify-center gap-2 bg-white/10 border border-white/25 text-white font-semibold px-4 py-3 rounded-xl hover:bg-white/20 transition-all text-sm whitespace-nowrap"
                 >
-                  Conheça a Manuela!
+                  Conhecer  Manuela
                 </button>
               </div>
+              <a
+                href="https://wa.me/5584999977974"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 flex items-center justify-center gap-2 w-full py-3 rounded-xl font-bold text-sm text-white transition-all active:scale-95 shadow-lg fade-up-3"
+                style={{ backgroundColor: "#25D366" }}
+              >
+                <MessageCircle size={16} />
+                Fale direto com a nutri
+              </a>
             </div>
           </div>
         </section>
 
         {/* ── NÚMEROS ── */}
         <section className="bg-white border-b border-gray-100">
-          <div className="max-w-4xl mx-auto px-6 py-8 grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="max-w-4xl mx-auto px-6 py-8 grid grid-cols-3 lg:grid-cols-3 gap-4 justify-items-center">
             {numeros.map((n, i) => (
               <div key={i} className="text-center">
                 <p className="text-3xl lg:text-4xl font-black text-[#059669]">{n.valor}</p>
@@ -332,6 +391,7 @@ const Inicio = () => {
         </section>
 
       </div>
+      </main>
 
       <ModalLoginPrompt
         isOpen={showModal}
@@ -345,7 +405,7 @@ const Inicio = () => {
         isOpen={showPreConsulta}
         onClose={() => setShowPreConsulta(false)}
       />
-    </>
+    </div>
   );
 };
 

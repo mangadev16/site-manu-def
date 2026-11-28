@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { auth } from "../firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye, EyeOff, ShieldCheck, Lock, ArrowRight } from "lucide-react";
 
 const TILE_W = 1878;
@@ -15,12 +15,17 @@ const Login = () => {
   const [modoAdmin, setModoAdmin] = useState(false);
   const [senhaAdmin, setSenhaAdmin] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Lê ?redirect=/pre-consulta da URL (vindo do email de lembrete)
+  const params = new URLSearchParams(location.search);
+  const redirectTo = params.get("redirect") || "/dashboard";
 
   const lidarComLogin = async (e) => {
     e.preventDefault();
     try {
       await signInWithEmailAndPassword(auth, email, senha);
-      navigate("/dashboard");
+      navigate(redirectTo);
     } catch (err) {
       setErro("E-mail ou senha incorretos.");
     }

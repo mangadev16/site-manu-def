@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { auth } from "../firebase";
 import {
   User, LogOut, Settings, ChevronDown, Activity,
-  PlusCircle, ClipboardList, PhoneCall, X, UserCircle2, Home, LogIn
+  PlusCircle, ClipboardList, PhoneCall, X, UserCircle2, Home, LogIn /*, MapPin (Localização - desativado) */
 } from "lucide-react";
 
 const Header = ({ nomeUsuario }) => {
@@ -15,31 +15,36 @@ const Header = ({ nomeUsuario }) => {
   const user = auth.currentUser;
 
   const navLinks = [
-    { path: "/inicio",      icon: <Home size={14} />,        label: "Início" },
-    { path: "/manuela",     icon: <UserCircle2 size={14} />, label: "Manuela" },
-    { path: "/dashboard",   icon: <Activity size={14} />,    label: "Serviços" },
-    { path: "/agendamento", icon: <PlusCircle size={14} />,  label: "Agendar" },
-    { path: "/meus-dados",  icon: <ClipboardList size={14} />, label: "Meus Dados" },
-    { path: "/contatos",    icon: <PhoneCall size={14} />,   label: "Contatos" },
+    { path: "/inicio",        icon: <Home size={14} />,        label: "Início" },
+    { path: "/manuela",       icon: <UserCircle2 size={14} />, label: "Manuela" },
+    { path: "/dashboard",     icon: <Activity size={14} />,    label: "Serviços" },
+    { path: "/agendamento",   icon: <PlusCircle size={14} />,  label: "Agendar" },
+    { path: "/meus-dados",    icon: <ClipboardList size={14} />, label: "Meus Dados" },
+    // { path: "/localizacao",   icon: <MapPin size={14} />,      label: "Localização" },
+    { path: "/contatos",      icon: <PhoneCall size={14} />,   label: "Contatos" },
   ];
 
   const navLinksMobile = [
-    { path: "/inicio",      icon: <Home size={18} />,        label: "Início" },
-    { path: "/manuela",     icon: <UserCircle2 size={18} />, label: "Manuela" },
-    { path: "/dashboard",   icon: <Activity size={18} />,    label: "Serviços" },
-    { path: "/agendamento", icon: <PlusCircle size={18} />,  label: "Agendar Horário" },
-    { path: "/meus-dados",  icon: <ClipboardList size={18} />, label: "Meus Dados" },
-    { path: "/contatos",    icon: <PhoneCall size={18} />,   label: "Contatos" },
+    { path: "/inicio",        icon: <Home size={18} />,        label: "Início" },
+    { path: "/manuela",       icon: <UserCircle2 size={18} />, label: "Manuela" },
+    { path: "/dashboard",     icon: <Activity size={18} />,    label: "Serviços" },
+    { path: "/agendamento",   icon: <PlusCircle size={18} />,  label: "Agendar Horário" },
+    { path: "/meus-dados",    icon: <ClipboardList size={18} />, label: "Meus Dados" },
+    // { path: "/localizacao",   icon: <MapPin size={18} />,      label: "Localização" },
+    { path: "/contatos",      icon: <PhoneCall size={18} />,   label: "Contatos" },
   ];
 
   return (
     <>
       {menuAberto && (
-        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setMenuAberto(false)} />
+        <div
+          className="fixed inset-0 bg-black/60 z-[55] lg:hidden transition-opacity duration-300"
+          onClick={() => setMenuAberto(false)}
+        />
       )}
 
       {/* Drawer mobile */}
-      <aside className={`lg:hidden fixed top-0 left-0 h-full w-64 bg-white z-[60] shadow-2xl transform transition-transform duration-300 ${menuAberto ? "translate-x-0" : "-translate-x-full"}`}>
+      <aside className={`lg:hidden fixed top-0 left-0 h-full w-64 bg-white z-[60] shadow-2xl transform transition-transform duration-300 font-sans ${menuAberto ? "translate-x-0" : "-translate-x-full"}`}>
         <div className="p-6 border-b bg-[#059669] text-white flex justify-between items-center">
           <span className="font-bold uppercase text-xs tracking-widest">Menu Principal</span>
           <button onClick={() => setMenuAberto(false)}><X size={24} /></button>
@@ -76,7 +81,7 @@ const Header = ({ nomeUsuario }) => {
         </div>
       </aside>
 
-      <header className="bg-[#059669] text-white shadow-md z-50 shrink-0" style={{ overflow: "visible", position: "relative" }}>
+      <header className="bg-[#059669] text-white shadow-md z-50 shrink-0 font-sans" style={{ overflow: "visible", position: "relative" }}>
         <div className="flex items-center justify-between px-4 py-2 lg:px-6" style={{ overflow: "visible" }}>
 
           <div className="flex items-center gap-3" style={{ overflow: "visible" }}>

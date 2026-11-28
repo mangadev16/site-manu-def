@@ -1,116 +1,31 @@
-import React, { useState } from "react";
+import React from "react";
 import { auth } from "../firebase";
 import Header from "./Header";
-import { Apple, Thermometer, PenLine, Heart, BookOpen, Star, ArrowRight, X, MapPin, Globe } from "lucide-react";
+import { Apple, Thermometer, Heart, ArrowRight, MapPin, Globe } from "lucide-react";
 
-const MANU_PHOTO = "public/manuela2.png"
-
-// Radar chart personalidade
-const RadarChart = () => {
-  const size = 220;
-  const cx = 110, cy = 110, r = 80;
-  const attrs = [
-    { label: "Acolhedora", angle: -90 },
-    { label: "Simples", angle: -18 },
-    { label: "Sensível", angle: 54 },
-    { label: "Jovial", angle: 126 },
-    { label: "Dinâmica", angle: 198 },
-  ];
-  const scores = [0.95, 0.75, 0.65, 0.45, 0.88];
-
-  const toXY = (angle, radius) => {
-    const rad = (angle * Math.PI) / 180;
-    return { x: cx + radius * Math.cos(rad), y: cy + radius * Math.sin(rad) };
-  };
-
-  const gridLevels = [0.25, 0.5, 0.75, 1];
-  const dataPoints = attrs.map((a, i) => toXY(a.angle, r * scores[i]));
-  const polyPoints = dataPoints.map(p => `${p.x},${p.y}`).join(" ");
-
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} className="w-full max-w-[220px]">
-      {gridLevels.map((lvl, gi) => {
-        const pts = attrs.map(a => toXY(a.angle, r * lvl));
-        const poly = pts.map(p => `${p.x},${p.y}`).join(" ");
-        return <polygon key={gi} points={poly} fill="none" stroke="#d1fae5" strokeWidth="1" />;
-      })}
-      {attrs.map((a, i) => {
-        const end = toXY(a.angle, r);
-        return <line key={i} x1={cx} y1={cy} x2={end.x} y2={end.y} stroke="#a7f3d0" strokeWidth="1" />;
-      })}
-      <polygon points={polyPoints} fill="#059669" fillOpacity="0.25" stroke="#059669" strokeWidth="2" />
-      {dataPoints.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r="4" fill="#059669" />
-      ))}
-      {attrs.map((a, i) => {
-        const pos = toXY(a.angle, r + 18);
-        return (
-          <text key={i} x={pos.x} y={pos.y} textAnchor="middle" dominantBaseline="middle"
-            fontSize="9" fontFamily="DM Sans, sans-serif" fill="#064e3b" fontWeight="600">
-            {a.label}
-          </text>
-        );
-      })}
-    </svg>
-  );
-};
-
-// Sliders de personalidade
-const PersonalitySliders = () => {
-  const pairs = [
-    { left: "Sensível", right: "Agressiva", val: -1 },
-    { left: "Acolhedora", right: "Fria", val: -3 },
-    { left: "Dinâmica", right: "Tranquila", val: -2.5 },
-    { left: "Popular", right: "Premium", val: -0.5 },
-    { left: "Tradicional", right: "Inovadora", val: 1.5 },
-    { left: "Jovial", right: "Madura", val: -1.5 },
-  ];
-
-  return (
-    <div className="space-y-3">
-      {pairs.map((p, i) => {
-        const pct = ((p.val + 3) / 6) * 100;
-        return (
-          <div key={i} className="flex items-center gap-3">
-            <span className="text-xs text-gray-500 w-20 text-right font-medium">{p.left}</span>
-            <div className="flex-1 relative h-1.5 bg-gray-200 rounded-full">
-              <div
-                className="absolute w-3 h-3 bg-emerald-600 rounded-full -top-[3px] shadow-sm"
-                style={{ left: `calc(${pct}% - 6px)` }}
-              />
-            </div>
-            <span className="text-xs text-gray-400 w-20 font-medium">{p.right}</span>
-          </div>
-        );
-      })}
-    </div>
-  );
-};
-
-// Lightbox
-const Lightbox = ({ foto, onClose }) => (
-  <div
-    className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-    onClick={onClose}
-  >
-    <button
-      className="absolute top-4 right-4 text-white bg-white/10 hover:bg-white/20 rounded-full p-2 transition-all"
-      onClick={onClose}
-    >
-      <X size={20} />
-    </button>
-    <img
-      src={foto.src}
-      alt={foto.alt}
-      className="max-w-full max-h-[90vh] rounded-2xl shadow-2xl object-contain"
-      onClick={e => e.stopPropagation()}
-    />
-  </div>
+const IconeAcupuntura = ({ size = 24, className = "" }) => (
+  <span
+    className={className}
+    style={{
+      display: "inline-block",
+      width: size,
+      height: size,
+      backgroundColor: "currentColor",
+      WebkitMaskImage: "url(/orelha.png)",
+      maskImage: "url(/orelha.png)",
+      WebkitMaskSize: "contain",
+      maskSize: "contain",
+      WebkitMaskRepeat: "no-repeat",
+      maskRepeat: "no-repeat",
+      WebkitMaskPosition: "center",
+      maskPosition: "center",
+    }}
+  />
 );
 
-const Manuela = () => {
-  const [lightboxFoto, setLightboxFoto] = useState(null);
+const MANU_PHOTO = "/manuela.png"
 
+const Manuela = () => {
   const nomeCompleto = auth.currentUser?.displayName || "Usuário";
   const nomeUsuario = nomeCompleto.includes("|") ? nomeCompleto.split("|")[0] : nomeCompleto;
 
@@ -131,7 +46,7 @@ const Manuela = () => {
       badge: "Destaque",
     },
     {
-      icon: <PenLine size={20} />,
+      icon: <IconeAcupuntura size={24} />,
       titulo: "Acupuntura",
       desc: "Técnica milenar para reequilíbrio energético, alívio de dores e redução do estresse.",
       cor: "from-teal-400 to-cyan-500",
@@ -144,18 +59,6 @@ const Manuela = () => {
     { valor: "3", label: "Especialidades" },
     { valor: "98%", label: "Satisfação" },
   ];
-
-  // ── GALERIA: fotos reais do IPICS GENOBIE ──
-  const fotos = [
-    { src: "/ipics1.webp", alt: "Consultório IPICS GENOBIE — sala principal com mesa e estantes", label: "Consultório" },
-    { src: "/ipics2.webp", alt: "Sala de atendimento — maca e cadeiras azuis", label: "Atendimento" },
-    { src: "/ipics3.png", alt: "Sala de espera — poltronas verdes e mesa de madeira", label: "Recepção" },
-    { src: "/ipics4.png", alt: "Fachada — IPICS GENOBIE Natal, RN", label: "Clínica" },
-    { src: "/ipics5.png", alt: "Sala de consulta — mesa e cadeira bege", label: "Sala de consulta" },
-    { src: "/ipics6.png", alt: "Ambiente terapêutico — IPICS GENOBIE", label: "Terapia" },
-  ];
-
-  const getFotoSrc = (foto) => foto.src;
 
   return (
     <>
@@ -172,8 +75,6 @@ const Manuela = () => {
         .fu3 { animation: fadeUp 0.6s ease 0.4s both; }
         .fu4 { animation: fadeUp 0.6s ease 0.55s both; }
         .fu5 { animation: fadeUp 0.6s ease 0.7s both; }
-        .gallery-img { transition: transform 0.4s ease; }
-        .gallery-item:hover .gallery-img { transform: scale(1.05); }
         @keyframes slideBgManu {
           from { background-position: 0 0; }
           to   { background-position: -1878px 0; }
@@ -225,7 +126,6 @@ const Manuela = () => {
 
       <div className="manu-page fixed inset-0 h-screen w-full flex flex-col bg-[#f7f9f7] overflow-hidden">
         <Header nomeUsuario={nomeUsuario} />
-        {lightboxFoto && <Lightbox foto={lightboxFoto} onClose={() => setLightboxFoto(null)} />}
 
         <main className="flex-1 overflow-y-auto">
 
@@ -412,71 +312,44 @@ const Manuela = () => {
 
           {/* SOBRE */}
           <section className="max-w-4xl mx-auto px-6 py-12 lg:py-14">
-            <div className="flex flex-col lg:flex-row gap-10 items-start">
-              <div className="lg:w-1/2">
-                <p className="text-emerald-600 text-[16px] font-semibold uppercase tracking-[0.2em] mb-3">Quem é Manuela?</p>
-                <h2 className="text-2xl lg:text-3xl font-black text-[#064e3b] leading-snug mb-5">
-                  Cuidar de pessoas<br />é minha vocação
-                </h2>
-                <p className="text-gray-500 leading-relaxed text-sm mb-3">
-                  Sou Manuela Bernardo, Nutricionista, Farmacêutica e Acupunturista com <span style={{ color: '#197a60', fontWeight: 'bold' }}>sólida
-                  formação acadêmica e experiência prática dedicada ao cuidado da saúde.</span>
-                </p>
-                <p className="text-gray-500 leading-relaxed text-sm mb-3">
-                  Atuo com uma abordagem integrativa que <span style={{ color: '#197a60', fontWeight: 'bold'}}>une nutrição clínica, farmacologia e
-                  fitoterapia, oferecendo orientação terapêutica individualizada para promover
-                  equilíbrio metabólico, saúde gastrointestinal e bem-estar geral.</span>
-                </p>
-                <p className="text-gray-500 leading-relaxed text-sm mb-3">
-                Minha trajetória inclui <span style={{ color: '#197a60', fontWeight: 'bold' }}>mais de uma década no ensino superior, formando
-                profissionais da saúde e orientando pesquisas, além de ampla experiência na
-                indústria farmacêutica.</span> Atualmente, concentro minha atuação no <span style={{ color: '#197a60', fontWeight: 'bold' }}>atendimento
-                clínico personalizado</span>, desenvolvendo planos alimentares baseados em
-                evidências científicas e <span style={{ color: '#197a60', fontWeight: 'bold' }}>adaptados às necessidades de cada paciente.</span>
-                </p>
-                
-              </div>
-              <div className="lg:w-1/2 grid grid-cols-1 gap-2.5 w-full">
-                {[
-                  { icon: <Apple size={16} />, texto: "Graduada em Nutrição" },
-                  { icon: <PenLine size={16} />, texto: "Especialista em Acupuntura Clínica" },
-                  { icon: <Thermometer size={16} />, texto: "Farmacêutica — manipulação e clínica" },
-                  { icon: <Heart size={16} />, texto: "+10 anos em saúde integrativa" },
-                ].map((c, i) => (
-                  <div key={i} className="flex items-center gap-3 bg-emerald-50 border border-emerald-100 px-4 py-3.5 rounded-xl">
-                    <div className="w-8 h-8 bg-emerald-600 text-white rounded-lg flex items-center justify-center shrink-0">
-                      {c.icon}
-                    </div>
-                    <p className="text-gray-700 font-medium text-sm">{c.texto}</p>
+            <div className="max-w-none lg:max-w-[52rem]">
+              <p className="text-emerald-600 text-[16px] font-semibold uppercase tracking-[0.2em] mb-3">Quem é Manuela?</p>
+              <h2 className="text-2xl lg:text-3xl font-black text-[#064e3b] leading-snug mb-5">
+                Cuidar de pessoas<br />é minha vocação
+              </h2>
+              <p className="text-gray-500 leading-relaxed text-base lg:text-lg mb-4">
+                Sou Manuela Bernardo, Nutricionista, Farmacêutica e Acupunturista com <span style={{ color: '#197a60', fontWeight: 'bold' }}>sólida
+                formação acadêmica e experiência prática dedicada ao cuidado da saúde.</span>
+              </p>
+              <p className="text-gray-500 leading-relaxed text-base lg:text-lg mb-4">
+                Atuo com uma abordagem integrativa que <span style={{ color: '#197a60', fontWeight: 'bold'}}>une nutrição clínica, farmacologia e
+                fitoterapia, oferecendo orientação terapêutica individualizada para promover
+                equilíbrio metabólico, saúde gastrointestinal e bem-estar geral.</span>
+              </p>
+              <p className="text-gray-500 leading-relaxed text-base lg:text-lg mb-4">
+              Minha trajetória inclui <span style={{ color: '#197a60', fontWeight: 'bold' }}>mais de uma década no ensino superior, formando
+              profissionais da saúde e orientando pesquisas, além de ampla experiência na
+              indústria farmacêutica.</span> Atualmente, concentro minha atuação no <span style={{ color: '#197a60', fontWeight: 'bold' }}>atendimento
+              clínico personalizado</span>, desenvolvendo planos alimentares baseados em
+              evidências científicas e <span style={{ color: '#197a60', fontWeight: 'bold' }}>adaptados às necessidades de cada paciente.</span>
+              </p>
+            </div>
+            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {[
+                { icon: <Apple size={16} />, texto: "Graduada em Nutrição" },
+                { icon: <IconeAcupuntura size={18} />, texto: "Especialista em Acupuntura Clínica" },
+                { icon: <Thermometer size={16} />, texto: "Farmacêutica — manipulação e clínica" },
+                { icon: <Heart size={16} />, texto: "+10 anos em saúde integrativa" },
+              ].map((c, i) => (
+                <div key={i} className="flex items-center gap-3 bg-emerald-50 border border-emerald-100 px-4 py-3.5 rounded-xl">
+                  <div className="w-8 h-8 bg-emerald-600 text-white rounded-lg flex items-center justify-center shrink-0">
+                    {c.icon}
                   </div>
-                ))}
-              </div>
+                  <p className="text-gray-700 font-medium text-sm">{c.texto}</p>
+                </div>
+              ))}
             </div>
           </section>
-
-          {/* PERSONALIDADE - responsivo: gráfico centralizado no mobile */}
-<section className="bg-white border-y border-gray-100 py-12 lg:py-14">
-  <div className="max-w-4xl mx-auto px-6">
-    <p className="text-emerald-600 text-[11px] font-semibold uppercase tracking-[0.2em] mb-2 text-center lg:text-left">
-      Identidade da marca
-    </p>
-    <h2 className="text-2xl lg:text-3xl font-black text-[#064e3b] mb-8 text-center lg:text-left">
-      Personalidade
-    </h2>
-    <div className="flex flex-col lg:flex-row gap-8 items-center lg:items-start">
-      <div className="flex flex-col items-center gap-3">
-        <RadarChart />
-        <p className="text-xs text-gray-400 font-medium">Perfil de personalidade</p>
-      </div>
-      <div className="flex-1 w-full">
-        <p className="text-xs text-gray-400 font-semibold uppercase tracking-widest mb-5 text-center lg:text-left">
-          Posicionamento
-        </p>
-        <PersonalitySliders />
-      </div>
-    </div>
-  </div>
-</section>
 
           {/* ── ESPECIALIDADES: Nutrição → Farmácia → Acupuntura ── */}
           <section className="py-12 lg:py-14 relative overflow-hidden" style={{ background: "linear-gradient(135deg, #3a6448 0%, #508461 100%)" }}>
@@ -510,33 +383,6 @@ const Manuela = () => {
                   </div>
                 ))}
               </div>
-            </div>
-          </section>
-
-          {/* ── GALERIA: espaços reais de saúde em Natal, RN ── */}
-          <section className="max-w-4xl mx-auto px-6 py-12 lg:py-14">
-            <p className="text-emerald-600 text-[11px] font-semibold uppercase tracking-[0.2em] mb-2">Galeria</p>
-            <h2 className="text-2xl lg:text-3xl font-black text-[#064e3b] mb-2">Nosso espaço</h2>
-            <p className="text-gray-400 text-xs mb-6 font-medium">Referências de clínicas e espaços de saúde em Natal, RN</p>
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 lg:gap-3">
-              {fotos.map((foto, i) => (
-                <div
-                  key={i}
-                  className={`gallery-item overflow-hidden rounded-xl lg:rounded-2xl shadow-sm cursor-pointer relative ${i === 0 ? "col-span-2 lg:col-span-1 lg:row-span-2" : ""}`}
-                  onClick={() => setLightboxFoto({ src: getFotoSrc(foto), alt: foto.alt })}
-                >
-                  <img
-                    src={getFotoSrc(foto)}
-                    alt={foto.alt}
-                    className="gallery-img w-full h-full object-cover"
-                    style={{ minHeight: i === 0 ? "220px" : "150px" }}
-                  />
-                  <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent p-3 opacity-0 hover:opacity-100 transition-all">
-                    <span className="text-white text-xs font-semibold">{foto.label}</span>
-                    <p className="text-white/70 text-[10px]">{foto.alt}</p>
-                  </div>
-                </div>
-              ))}
             </div>
           </section>
 

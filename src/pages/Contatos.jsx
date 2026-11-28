@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { auth } from "../firebase";
-import { Mail, Phone, MessageCircle, Instagram, Globe, User, Code, Smartphone, Github } from "lucide-react";
+import { Mail, Phone, MessageCircle, Instagram, Globe, User, Code, Github } from "lucide-react";
 import Header from "./Header";
 
 const Contatos = () => {
@@ -14,31 +14,21 @@ const Contatos = () => {
       categoria: "Profissional",
       nome: "Manuela Bernardo",
       funcao: "Nutrição • Acupuntura • Farmácia",
-      email: "contato@manuelabernardo.com",
-      telefone: "(11) 99999-9999",
-      whatsapp: "5511999999999",
+      email: "manucbernardo@gmail.com",
+      telefone: "(84) 99997-7974",
+      whatsapp: "5584999977974",
       instagram: "@manuelabernardo",
-      site: "www.manuelabernardo.com",
       icon: User,
       iconColor: "text-emerald-600",
       bgIcon: "bg-emerald-50"
     },
     {
-      categoria: "Design",
-      nome: "Fulano Silva",
-      funcao: "Designer UX/UI",
-      email: "designer@exemplo.com",
-      portfolio: "www.behance.net/fulano",
-      icon: Smartphone,
-      iconColor: "text-purple-600",
-      bgIcon: "bg-purple-50"
-    },
-    {
       categoria: "Desenvolvedor",
       nome: "Amilton Dantas",
       funcao: "Desenvolvedor Full Stack",
-      email: "amiltonaj05@gmail.com",
-      github: "github.com/Amiltond",
+      email: "amiltondantasdev@gmail.com",
+      whatsapp: "5584991784060",
+      githubs: ["github.com/mangadev16", "github.com/Amiltond"],
       icon: Code,
       iconColor: "text-blue-600",
       bgIcon: "bg-blue-50"
@@ -51,7 +41,7 @@ const Contatos = () => {
 
       <main className="flex-1 overflow-y-auto p-6">
         <div className="max-w-5xl mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
             {contatos.map((contato, index) => (
               <div
                 key={index}
@@ -74,16 +64,17 @@ const Contatos = () => {
                   </a>
 
                   {contato.telefone && (
-                    <>
-                      <a href={`tel:${contato.telefone}`} className="flex items-center gap-3 text-sm text-gray-600 hover:text-emerald-600 transition-colors group">
-                        <Phone size={16} className="text-gray-400 group-hover:text-emerald-600" />
-                        <span className="flex-1">{contato.telefone}</span>
-                      </a>
-                      <a href={`https://wa.me/${contato.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm text-gray-600 hover:text-emerald-600 transition-colors group">
-                        <MessageCircle size={16} className="text-gray-400 group-hover:text-emerald-600" />
-                        <span className="flex-1">WhatsApp</span>
-                      </a>
-                    </>
+                    <a href={`tel:${contato.telefone}`} className="flex items-center gap-3 text-sm text-gray-600 hover:text-emerald-600 transition-colors group">
+                      <Phone size={16} className="text-gray-400 group-hover:text-emerald-600" />
+                      <span className="flex-1">{contato.telefone}</span>
+                    </a>
+                  )}
+
+                  {contato.whatsapp && (
+                    <a href={`https://wa.me/${contato.whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm text-gray-600 hover:text-emerald-600 transition-colors group">
+                      <MessageCircle size={16} className="text-gray-400 group-hover:text-emerald-600" />
+                      <span className="flex-1">WhatsApp</span>
+                    </a>
                   )}
 
                   {contato.instagram && (
@@ -100,19 +91,12 @@ const Contatos = () => {
                     </a>
                   )}
 
-                  {contato.portfolio && (
-                    <a href={`https://${contato.portfolio}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm text-gray-600 hover:text-emerald-600 transition-colors group">
-                      <Globe size={16} className="text-gray-400 group-hover:text-emerald-600" />
-                      <span className="flex-1 truncate">{contato.portfolio}</span>
-                    </a>
-                  )}
-
-                  {contato.github && (
-                    <a href={`https://${contato.github}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm text-gray-600 hover:text-emerald-600 transition-colors group">
+                  {contato.githubs && contato.githubs.map((gh) => (
+                    <a key={gh} href={`https://${gh}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 text-sm text-gray-600 hover:text-emerald-600 transition-colors group">
                       <Github size={16} className="text-gray-400 group-hover:text-emerald-600" />
-                      <span className="flex-1 truncate">{contato.github}</span>
+                      <span className="flex-1 truncate">{gh}</span>
                     </a>
-                  )}
+                  ))}
                 </div>
               </div>
             ))}

@@ -1,11 +1,115 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { auth, db } from "../firebase";
-import { doc, setDoc, getDoc, addDoc, collection } from "firebase/firestore";
+import { doc, setDoc, getDoc, addDoc, collection, updateDoc } from "firebase/firestore";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, Check, PlusCircle,
   Target, ClipboardList, Leaf, Salad, HeartPulse, Flower2, Sparkles, Venus, Mars,
 } from "lucide-react";
+
+// ─── CONFIG BREVO (mesma key do Agendamento.jsx) ─────────────────────
+const BREVO_API_KEY = import.meta.env.VITE_BREVO_API_KEY;
+const BREVO_REMETENTE_EMAIL = "clinicamanubernardo@gmail.com";
+const BREVO_REMETENTE_NOME  = "Consultório Manuela Bernardo";
+// ─────────────────────────────────────────────────────────────────────
+
+// Cancela e-mails agendados na Brevo pelos IDs salvos no Firestore
+const cancelarLembretesFormulario = async (ids = {}) => {
+  await Promise.all(Object.values(ids).map((messageId) =>
+    fetch(`https://api.brevo.com/v3/smtp/email/${encodeURIComponent(messageId)}`, {
+      method: "DELETE",
+      headers: { "accept": "application/json", "api-key": BREVO_API_KEY },
+    }).catch(() => {}) // ignora erro caso já tenha sido enviado
+  ));
+};
+
+// Agenda novos lembretes simples (só consulta, sem menção ao formulário)
+const agendarLembretesConsulta = async ({ nomeCliente, emailCliente, servico, modalidade, data, horario, agendamentos }) => {
+  // Busca o agendamento mais próximo no futuro para calcular o horário
+  const agora = new Date();
+  let dataConsulta = null;
+
+  // Tenta usar data/horario passados diretamente
+  if (data && horario) {
+    const [dia, mes, ano] = data.split("/");
+    const [hh, mm] = horario.split(":");
+    dataConsulta = new Date(Number(ano), Number(mes) - 1, Number(dia), Number(hh), Number(mm));
+  } else if (agendamentos?.length) {
+    // Fallback: pega o próximo agendamento pendente
+    const proximo = agendamentos
+      .map((ag) => {
+        const [d, m, y] = (ag.data || "").split("/");
+        const [hh, mm]  = (ag.horario || "00:00").split(":");
+        return { ...ag, dt: new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm)) };
+      })
+      .filter((ag) => ag.dt > agora && ag.status !== "cancelado")
+      .sort((a, b) => a.dt - b.dt)[0];
+    if (proximo) { dataConsulta = proximo.dt; servico = proximo.servico || servico; modalidade = proximo.modalidade || modalidade; }
+  }
+
+  if (!dataConsulta || dataConsulta <= agora) return;
+
+  const isOnline = modalidade === "Online";
+  const whatsappBloco = isOnline
+    ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:14px;margin-bottom:16px;">
+         <p style="margin:0 0 8px;color:#1e40af;font-weight:800;font-size:13px;">🌐 Consulta Online</p>
+         <p style="margin:0 0 10px;color:#1d4ed8;font-size:12px;">Combine o link da chamada pelo WhatsApp.</p>
+         <a href="https://wa.me/5584999977974" style="display:inline-block;background:#25D366;color:white;font-weight:800;font-size:12px;padding:9px 18px;border-radius:9px;text-decoration:none;">💬 Falar no WhatsApp</a>
+       </div>`
+    : `<div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:14px;margin-bottom:16px;">
+         <p style="margin:0;color:#166534;font-weight:700;font-size:12px;">📍 <strong>Presencial</strong> — compareça ao consultório no horário marcado.</p>
+       </div>`;
+
+  const htmlLembrete = (label) => `
+    <div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;background:#f8fafc;border-radius:24px;overflow:hidden;">
+      <div style="background:linear-gradient(135deg,#508461,#76AB7A);padding:28px 24px 20px;text-align:center;">
+        <p style="color:#CBEF6C;font-size:10px;font-weight:800;letter-spacing:0.1em;text-transform:uppercase;margin:0 0 6px;">Nutrição ● Farmácia ● Acupuntura</p>
+        <h1 style="color:white;font-size:22px;font-weight:900;margin:0;">⏰ Lembrete de Consulta</h1>
+        <p style="color:rgba(255,255,255,0.85);font-size:13px;margin:6px 0 0;">Sua consulta é em ${label}</p>
+      </div>
+      <div style="padding:24px;">
+        <p style="color:#374151;font-size:14px;font-weight:600;margin:0 0 16px;">Olá, <strong>${nomeCliente}</strong>! Só passando para lembrar da sua consulta.</p>
+        <div style="background:white;border-radius:14px;padding:18px;border:1px solid #e5e7eb;margin-bottom:16px;">
+          <table style="width:100%;border-collapse:collapse;font-size:13px;">
+            <tr style="border-bottom:1px solid #f3f4f6;">
+              <td style="padding:8px 0;color:#9ca3af;font-weight:700;text-transform:uppercase;font-size:10px;">Serviço</td>
+              <td style="padding:8px 0;color:#111827;font-weight:800;text-align:right;">${servico}</td>
+            </tr>
+            <tr style="border-bottom:1px solid #f3f4f6;">
+              <td style="padding:8px 0;color:#9ca3af;font-weight:700;text-transform:uppercase;font-size:10px;">Data</td>
+              <td style="padding:8px 0;color:#111827;font-weight:800;text-align:right;">${data || "—"}</td>
+            </tr>
+            <tr>
+              <td style="padding:8px 0;color:#9ca3af;font-weight:700;text-transform:uppercase;font-size:10px;">Horário</td>
+              <td style="padding:8px 0;color:#111827;font-weight:800;text-align:right;">${horario || "—"}</td>
+            </tr>
+          </table>
+        </div>
+        ${whatsappBloco}
+        <p style="color:#9ca3af;font-size:11px;text-align:center;margin:0;">Consultório Manuela Bernardo · Nutrição, Farmácia e Acupuntura</p>
+      </div>
+    </div>`;
+
+  await Promise.all([
+    { horas: 48, label: "48 horas" },
+    { horas: 24, label: "24 horas" },
+    { horas: 12, label: "12 horas" },
+  ].map(({ horas, label }) => {
+    const scheduledAt = new Date(dataConsulta.getTime() - horas * 60 * 60 * 1000);
+    if (scheduledAt <= agora) return Promise.resolve();
+    return fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "accept": "application/json", "api-key": BREVO_API_KEY, "content-type": "application/json" },
+      body: JSON.stringify({
+        sender:      { name: BREVO_REMETENTE_NOME, email: BREVO_REMETENTE_EMAIL },
+        to:          [{ email: emailCliente, name: nomeCliente }],
+        subject:     `⏰ Lembrete — sua consulta de ${servico} é em ${label}!`,
+        htmlContent: htmlLembrete(label),
+        scheduledAt: scheduledAt.toISOString(),
+      }),
+    });
+  }));
+};
 
 /* ── Paleta e tipografia do site ─────────────────────────────────
    Roxo:  #6b5e8b (primário)  /  #a090c9 (secundário/realces)
@@ -299,6 +403,48 @@ const PreConsulta = () => {
       // Mantém também o documento principal com a resposta mais recente,
       // para compatibilidade com leituras já existentes
       await setDoc(doc(db, "preConsulta", user.uid), payload);
+
+      // ── Troca os lembretes de "preencha o formulário" por lembretes simples de consulta ──
+      try {
+        const userSnap = await getDoc(doc(db, "usuarios", user.uid));
+        const userData = userSnap.exists() ? userSnap.data() : {};
+        const nomeCliente = user.displayName?.split("|")[0] || "Cliente";
+
+        // Busca o próximo agendamento para saber data/horario/modalidade/servico
+        const agora = new Date();
+        const proximo = (userData.agendamentos || [])
+          .map((ag) => {
+            const [d, m, y] = (ag.data || "").split("/");
+            const [hh, mm]  = (ag.horario || "00:00").split(":");
+            return { ...ag, dt: new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm)) };
+          })
+          .filter((ag) => ag.dt > agora && ag.status !== "cancelado")
+          .sort((a, b) => a.dt - b.dt)[0];
+
+        // 1. Cancela os lembretes de formulário pendentes na Brevo
+        if (userData.lembretesFormularioIds) {
+          await cancelarLembretesFormulario(userData.lembretesFormularioIds);
+          // Remove os IDs do Firestore para não tentar cancelar de novo
+          await updateDoc(doc(db, "usuarios", user.uid), { lembretesFormularioIds: {} });
+        }
+
+        // 2. Agenda lembretes simples de consulta (sem menção ao formulário)
+        if (proximo) {
+          await agendarLembretesConsulta({
+            nomeCliente,
+            emailCliente:  user.email,
+            servico:       proximo.servico  || "Consulta",
+            modalidade:    proximo.modalidade || "",
+            data:          proximo.data     || "",
+            horario:       proximo.horario  || "",
+            agendamentos:  userData.agendamentos || [],
+          });
+        }
+      } catch (emailErr) {
+        console.warn("Erro ao atualizar lembretes Brevo:", emailErr.message);
+      }
+      // ──────────────────────────────────────────────────────────────────
+
       setEnviado(true);
     } catch (e) { console.error(e); }
     finally { setEnviando(false); }
